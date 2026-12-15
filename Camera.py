@@ -4,8 +4,8 @@ from App import App
 class Camera():
     control = {spy.KeyCode.a: spy.float3(-1, 0, 0),
                spy.KeyCode.d: spy.float3(1, 0, 0),
-               spy.KeyCode.e: spy.float3(0, -1, 0),
-               spy.KeyCode.q: spy.float3(0, 1, 0),
+               spy.KeyCode.space: spy.float3(0, 1, 0),
+               spy.KeyCode.left_control: spy.float3(0, -1, 0),
                spy.KeyCode.w: spy.float3(0, 0, 1),
                spy.KeyCode.s: spy.float3(0, 0, -1)}
     
@@ -32,7 +32,10 @@ class Camera():
         self.key_state = {k: False for k in Camera.control.keys()}
         self.move_delta = spy.float3()
         self.rotate_delta = spy.float3()
-        self.movement_scaling = 0.2
+        # movement scaling
+        self.walking_scaling = 0.2
+        self.running_scaling = 0.5
+        self.movement_scaling = self.walking_scaling
         self.rotation_scaling = 0.005
         self.target_locked = False
         self.changed = False
@@ -105,6 +108,11 @@ class Camera():
         if event.is_key_press() or event.is_key_release():
             if event.key in self.control:
                 self.key_state[event.key] = event.is_key_press()
+            if event.key == spy.KeyCode.left_shift:
+                if event.is_key_press():
+                    self.movement_scaling = self.running_scaling
+                if event.is_key_release():
+                    self.movement_scaling = self.walking_scaling
 
     def on_mouse_event(self, event: spy.MouseEvent):
         self.rotate_delta = spy.float2()
@@ -116,9 +124,3 @@ class Camera():
             if self.mouse_hold:
                 self.rotate_delta = event.pos - self.mouse_position
             self.mouse_position = event.pos
-    
-    def bind(self, cursor: spy.ShaderCursor):
-        cursor["position"] = self.position
-        cursor["u"] = self.u
-        cursor["v"] = self.v
-        cursor["w"] = self.w
