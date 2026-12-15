@@ -149,11 +149,7 @@ class PointCloudRenderer:
         self.prepare()
         self.app.run()
 
+filename = input('.ply file: ')
 viewer = PointCloudRenderer()
-# viewer.load('media/park/test.ply')
-# viewer.load('media/SHPO1/scene.ply')
-# viewer.load('media/tomato/scene.ply')
-# viewer.load('media/chocolate/scene.ply')
-# viewer.load('media/studio/scene.ply')
-viewer.load(input('.ply file: '))
+viewer.load(filename)
 viewer.run()
