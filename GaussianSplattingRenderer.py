@@ -37,7 +37,7 @@ class GaussianSplattingRenderer:
                              fov = 45,
                              target = spy.float3(0, -0.05, 0),
                              position = spy.float3(0, -0.08, 0.25),
-                             upward = spy.float3(0, 0, 1))
+                             upward = spy.float3(0, -1, 0))
         self.camera.target_locked = False
         # primitives
         self.count = 0 # point cloud size
@@ -190,9 +190,10 @@ class GaussianSplattingRenderer:
         self.app.run()
 
 viewer = GaussianSplattingRenderer()
-viewer.load('media/park/test.ply')
+# viewer.load('media/park/test.ply')
 # viewer.load('media/SHPO1/scene.ply')
 # viewer.load('media/tomato/scene.ply')
 # viewer.load('media/chocolate/scene.ply')
 # viewer.load('media/studio/scene.ply')
+viewer.load(input('.ply file: '))
 viewer.run()
