@@ -37,7 +37,7 @@ class GaussianSplattingRenderer:
                              fov = 45,
                              target = spy.float3(0, -0.05, 0),
                              position = spy.float3(0, -0.08, 0.25),
-                             upward = spy.float3(0, -1, 0))
+                             upward = spy.float3(0, 0, 1))
         self.camera.target_locked = False
         # primitives
         self.count = 0 # point cloud size
@@ -141,12 +141,12 @@ class GaussianSplattingRenderer:
         # Compute camera-space Z only
         depth = means @ view[2, :3] + view[2, 3]
         # Filter Gaussians behind the camera
-        visible = depth < -self.near_plane
-        visible_ids = np.flatnonzero(visible)
+        visible = np.flatnonzero(depth < -self.near_plane)
         # Sort back-to-front
-        self.order = np.argsort(depth[visible_ids], kind="quicksort")
+        sorted = np.argsort(depth[visible], kind="quicksort")
+        self.order = visible[sorted].astype(np.int32)
         # upload ordered index to GPU buffer
-        if len(self.order) == 0:
+        if len(self.order) == 0: # make sure there is always at least 1 instance
             self.order = np.array([0])
         self.order_buffer.copy_from_numpy(np.asarray(self.order, dtype=np.int32))
 
@@ -190,7 +190,9 @@ class GaussianSplattingRenderer:
         self.app.run()
 
 viewer = GaussianSplattingRenderer()
-# viewer.load('media/park/test.ply')
+viewer.load('media/park/test.ply')
 # viewer.load('media/SHPO1/scene.ply')
-viewer.load('media/tomato/scene.ply')
+# viewer.load('media/tomato/scene.ply')
+# viewer.load('media/chocolate/scene.ply')
+# viewer.load('media/studio/scene.ply')
 viewer.run()
