@@ -5,18 +5,6 @@ import gsply as ply
 from App import *
 from Camera import *
 
-class Gaussian:
-    def __init__(self, mean, scale, rotation, opacity, sh0, shN):
-        self.mean = mean
-        self.scale = scale
-        self.rotation = rotation
-        self.opacity = opacity
-        sh = np.concatenate([sh0, shN.flatten()])
-        self.sh = np.pad(sh, (0, 48 - len(sh)))
-
-    def flatten(self):
-        return np.hstack([self.mean, self.scale, self.rotation, self.opacity, self.sh], dtype = np.float32)
-
 class GaussianSplattingRenderer:
     def __init__(self,
                  width: int = 1200,
@@ -61,32 +49,20 @@ class GaussianSplattingRenderer:
         self.ply = ply.GSData.load(file)
         self.count = len(self.ply.means)
         self.sh_order = self.ply.get_sh_degree()
-        self.camera.update_direction(target = spy.float3(np.mean(self.ply.means, axis=0)))
         print('loaded scene with ' + str(self.count) + " primitives")
-        ''' # slow way to pack gaussians
-        self.primitives = []
-        for i in range(self.count):
-            primitive = Gaussian(self.ply.means[i],
-                                 self.ply.scales[i], 
-                                 self.ply.quats[i], 
-                                 self.ply.opacities[i], 
-                                 self.ply.sh0[i], 
-                                 self.ply.shN[i])
-            self.primitives.append(primitive.flatten())
-        '''
-        # pack gaussians with numpy vectorize
+        # find center of the scene
+        self.camera.update_direction(target = spy.float3(np.mean(self.ply.means, axis=0)))
+        # pack gaussians to match GPU gaussian struct with numpy vectorize
         n = self.count
         # 3 mean + 3 scale + 4 rotation + 1 opacity + 16 * 3 SH
         data = np.zeros((n, 59), dtype=np.float32)
-        data[:, 0:3] = self.ply.means.reshape(n, 3)
-        data[:, 3:6] = self.ply.scales.reshape(n, 3)
-        data[:, 6:10] = self.ply.quats.reshape(n, 4)
-        data[:, 10] = self.ply.opacities.reshape(n)
-        # Copy available SH coefficients, leaving the rest zero-padded
-        sh0 = self.ply.sh0.reshape(n, -1)
-        shN = self.ply.shN.reshape(n, -1)
-        data[:, 11:11 + sh0.shape[1]] = sh0
-        data[:, 11 + sh0.shape[1]:11 + sh0.shape[1] + shN.shape[1]] = shN
+        data[:, 0:3] = self.ply.means.reshape(n, 3)                             # mean
+        data[:, 3:6] = self.ply.scales.reshape(n, 3)                            # scale
+        data[:, 6:10] = self.ply.quats.reshape(n, 4)                            # rotation
+        data[:, 10] = self.ply.opacities.reshape(n)                             # opacity
+        data[:, 11:14] = self.ply.sh0.reshape(n, -1)                            # sh0
+        # shN required special handling where different order will have various length of coefficient
+        data[:, 14:14 + self.ply.shN[0].size] = self.ply.shN.reshape(n, -1)     # shN
         self.primitives = data.reshape(-1)
 
     def bind(self, cursor: spy.ShaderCursor):
@@ -197,7 +173,7 @@ class GaussianSplattingRenderer:
         self.ui_group = spy.ui.Group(window, "Parameters")
         def splat_extent_changed(input):
             self.splat_extent = self.ui_splat_extent.value
-        self.ui_splat_extent = spy.ui.DragFloat(parent = self.ui_group, label = "Splat Extent", min = 0.001, max = 10, speed = 0.05, callback = splat_extent_changed)
+        self.ui_splat_extent = spy.ui.DragFloat(parent = self.ui_group, label = "Splat Extent", min = 3, max = 10, speed = 0.05, callback = splat_extent_changed)
         # camera ui
         self.camera.ui_layout(app, window)
 
