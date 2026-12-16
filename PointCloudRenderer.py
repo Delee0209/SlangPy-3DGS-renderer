@@ -50,12 +50,17 @@ class PointCloudRenderer:
         self.count = len(self.ply.means)
         self.sh_order = self.ply.get_sh_degree()
         print('loaded scene with ' + str(self.count) + " primitives")
-        self.primitives = []
-        for i in range(self.count):
-            primitive = np.concatenate([self.ply.means[i], self.ply.sh0[i], self.ply.shN[i].flatten()])
-            primitive = np.pad(primitive, (0, 51 - len(primitive)))
-            self.primitives.append(primitive)
+        # find center of the scene
         self.camera.update_direction(target = spy.float3(np.mean(self.ply.means, axis=0)))
+        # pack gaussians to match GPU gaussian struct with numpy vectorize
+        n = self.count
+        # 3 mean + 16 * 3 SH
+        gaussians = np.zeros((n, 59), dtype=np.float32)
+        gaussians[:, 0:3] = self.ply.means.reshape(n, 3)                             # mean
+        gaussians[:, 3:6] = self.ply.sh0.reshape(n, -1)                              # sh0
+        # shN required special handling where different order will have various length of coefficient
+        gaussians[:, 6:6 + self.ply.shN[0].size] = self.ply.shN.reshape(n, -1)       # shN
+        self.primitives = gaussians
 
     def camera_bind(self, cursor: spy.ShaderCursor):
         cursor["position"] = self.camera.position

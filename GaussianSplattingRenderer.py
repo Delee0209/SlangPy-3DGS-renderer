@@ -55,15 +55,15 @@ class GaussianSplattingRenderer:
         # pack gaussians to match GPU gaussian struct with numpy vectorize
         n = self.count
         # 3 mean + 3 scale + 4 rotation + 1 opacity + 16 * 3 SH
-        data = np.zeros((n, 59), dtype=np.float32)
-        data[:, 0:3] = self.ply.means.reshape(n, 3)                             # mean
-        data[:, 3:6] = self.ply.scales.reshape(n, 3)                            # scale
-        data[:, 6:10] = self.ply.quats.reshape(n, 4)                            # rotation
-        data[:, 10] = self.ply.opacities.reshape(n)                             # opacity
-        data[:, 11:14] = self.ply.sh0.reshape(n, -1)                            # sh0
+        gaussians = np.zeros((n, 59), dtype=np.float32)
+        gaussians[:, 0:3] = self.ply.means.reshape(n, 3)                             # mean
+        gaussians[:, 3:6] = self.ply.scales.reshape(n, 3)                            # scale
+        gaussians[:, 6:10] = self.ply.quats.reshape(n, 4)                            # rotation
+        gaussians[:, 10] = self.ply.opacities.reshape(n)                             # opacity
+        gaussians[:, 11:14] = self.ply.sh0.reshape(n, -1)                            # sh0
         # shN required special handling where different order will have various length of coefficient
-        data[:, 14:14 + self.ply.shN[0].size] = self.ply.shN.reshape(n, -1)     # shN
-        self.primitives = data.reshape(-1)
+        gaussians[:, 14:14 + self.ply.shN[0].size] = self.ply.shN.reshape(n, -1)     # shN
+        self.primitives = gaussians
 
     def bind(self, cursor: spy.ShaderCursor):
         # camera constant buffer
