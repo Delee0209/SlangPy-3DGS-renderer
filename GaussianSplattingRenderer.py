@@ -177,7 +177,7 @@ class GaussianSplattingRenderer:
         self.camera.changed = True
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 600))
+        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 310))
         self.ui_group = spy.ui.Group(window, "Parameters")
         def splat_extent_changed(input):
             self.splat_extent = self.ui_splat_extent.value

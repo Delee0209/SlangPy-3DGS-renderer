@@ -143,7 +143,7 @@ class PointCloudRenderer:
                                                             label = "depth")
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(480, 600))
+        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(480, 310))
         self.ui_group = spy.ui.Group(window, "Parameters")
         def point_scale_changed(input):
             self.point_scale = self.ui_point_scale.value
