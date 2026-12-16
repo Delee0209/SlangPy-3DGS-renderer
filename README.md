@@ -2,6 +2,9 @@
 
 ![未命名](https://hackmd.io/_uploads/rk0E-5y-mg.jpg)
 
+- A real-time viewer for 3DGS scene implemented in python with SlangPy and Slang shaders
+- shader implementation and pipeline setup heavily inspired by [3D Gaussian Splatting in a Weekend](https://bfeldman.me/3dgs-weekend/?via=dailydev)
+
 ## Dependencies
 - Python >= 3.9
 - SlangPy `pip install slangpy`
