@@ -25,11 +25,12 @@ class PointCloudRenderer:
                              fov = 45,
                              target = spy.float3(0, -0.05, 0),
                              position = spy.float3(0, -0.08, 0.25),
-                             upward = spy.float3(0, -1, 0))
+                             up = spy.float3(0, -1, 0))
         self.camera.target_locked = False
         # primitives
         self.count = 0 # point cloud size
         self.sh_order = 0
+        self.point_scale = 1.5
         # rendering
         self.depth_format = spy.Format.d32_float
         self.clear_value = spy.float4(clear_value, 1.0)
@@ -40,6 +41,7 @@ class PointCloudRenderer:
         self.app.external_mouse_event = self.on_mouse_event
         self.app.external_resize = self.on_resize
         self.app.ui_layout = self.ui_layout
+        self.app.ui_update = self.ui_update
 
     def load(self,
              file: str):
@@ -62,7 +64,7 @@ class PointCloudRenderer:
 
     def parameter_bind(self, cursor: spy.ShaderCursor):
         cursor["sh_order"] = self.sh_order
-        cursor["point_scale"] = self.ui_point_scale.value
+        cursor["point_scale"] = self.point_scale
 
     def prepare(self):
         primitive_data = np.array(self.primitives, dtype = np.float32).flatten()
@@ -141,9 +143,18 @@ class PointCloudRenderer:
                                                             label = "depth")
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(450, 80))
-        self.ui_point_scale = spy.ui.DragFloat(parent = window, label = "point scaling", min = 0.001, max = 50, speed = 0.05)
-        self.ui_point_scale.value = 1.5
+        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(480, 600))
+        self.ui_group = spy.ui.Group(window, "Parameters")
+        def point_scale_changed(input):
+            self.point_scale = self.ui_point_scale.value
+        self.ui_point_scale = spy.ui.DragFloat(parent = self.ui_group, label = "point scaling", min = 0.001, max = 50, speed = 0.05, callback = point_scale_changed)
+        # camera ui
+        self.camera.ui_layout(app, window)
+        
+    def ui_update(self, app: App):
+        self.ui_point_scale.value = self.point_scale
+        # camera ui
+        self.camera.ui_update(app)
 
     def run(self):
         self.prepare()

@@ -37,7 +37,7 @@ class GaussianSplattingRenderer:
                              fov = 45,
                              target = spy.float3(0, -0.05, 0),
                              position = spy.float3(0, -0.08, 0.25),
-                             upward = spy.float3(0, -1, 0))
+                             up = spy.float3(0, -1, 0))
         self.camera.target_locked = False
         # primitives
         self.count = 0 # point cloud size
@@ -45,6 +45,7 @@ class GaussianSplattingRenderer:
         # rendering
         self.clear_value = spy.float4(clear_value, 1.0)
         self.near_plane = 0.01
+        self.splat_extent = 3.0
         # hooking to app
         self.app.preprocess = self.preprocess
         self.app.render = self.render
@@ -52,6 +53,7 @@ class GaussianSplattingRenderer:
         self.app.external_mouse_event = self.on_mouse_event
         self.app.external_resize = self.on_resize
         self.app.ui_layout = self.ui_layout
+        self.app.ui_update = self.ui_update
 
     def load(self,
              file: str):
@@ -73,7 +75,7 @@ class GaussianSplattingRenderer:
 
     def bind(self, cursor: spy.ShaderCursor):
         # camera constant buffer
-        self.camera_bind(cursor.camera)
+        self.camera.bind(cursor.camera)
         # parameter constant buffer
         self.parameter_bind(cursor.parameters)
         # primitive buffer
@@ -81,15 +83,9 @@ class GaussianSplattingRenderer:
         # order buffer
         cursor["order"] = self.order_buffer
 
-    def camera_bind(self, cursor: spy.ShaderCursor):
-        cursor["position"] = self.camera.position
-        cursor["view"] = self.camera.view
-        cursor["projection"] = self.camera.projection
-        cursor["resolution"] = spy.float2(self.camera.width, self.camera.height);
-
     def parameter_bind(self, cursor: spy.ShaderCursor):
         cursor["sh_order"] = self.sh_order
-        cursor["splat_extent"] = self.ui_splat_extent.value
+        cursor["splat_extent"] = self.splat_extent
         cursor["near_plane"] = self.near_plane
 
     def prepare(self):
@@ -138,7 +134,7 @@ class GaussianSplattingRenderer:
     def sort_primitives(self):
         means = np.asarray(self.ply.means, dtype=np.float32)
         view = np.asarray(self.camera.view.to_numpy(), dtype=np.float32)
-        # Compute camera-space Z only
+        # Compute camera-space Z only (depth)
         depth = means @ view[2, :3] + view[2, 3]
         # Filter Gaussians behind the camera
         visible = np.flatnonzero(depth < -self.near_plane)
@@ -181,9 +177,18 @@ class GaussianSplattingRenderer:
         self.camera.changed = True
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(450, 80))
-        self.ui_splat_extent = spy.ui.DragFloat(parent = window, label = "Splat Extent", min = 0.001, max = 10, speed = 0.05)
-        self.ui_splat_extent.value = 3.0
+        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 600))
+        self.ui_group = spy.ui.Group(window, "Parameters")
+        def splat_extent_changed(input):
+            self.splat_extent = self.ui_splat_extent.value
+        self.ui_splat_extent = spy.ui.DragFloat(parent = self.ui_group, label = "Splat Extent", min = 0.001, max = 10, speed = 0.05)
+        # camera ui
+        self.camera.ui_layout(app, window)
+
+    def ui_update(self, app: App):
+        self.ui_splat_extent.value = self.splat_extent
+        # camera ui
+        self.camera.ui_update(app)
 
     def run(self):
         self.prepare()

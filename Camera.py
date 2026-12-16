@@ -4,8 +4,8 @@ from App import App
 class Camera():
     control = {spy.KeyCode.a: spy.float3(-1, 0, 0),
                spy.KeyCode.d: spy.float3(1, 0, 0),
-               spy.KeyCode.space: spy.float3(0, 1, 0),
-               spy.KeyCode.left_control: spy.float3(0, -1, 0),
+               spy.KeyCode.e: spy.float3(0, 1, 0),
+               spy.KeyCode.q: spy.float3(0, -1, 0),
                spy.KeyCode.w: spy.float3(0, 0, 1),
                spy.KeyCode.s: spy.float3(0, 0, -1)}
     
@@ -15,12 +15,12 @@ class Camera():
                  fov: float = 90.0,
                  position: spy.float3 = spy.float3(0, 0, -1),
                  target: spy.float3 = spy.float3(0, 0, 0),
-                 upward: spy.float3 = spy.float3(0, 1, 0)):
+                 up: spy.float3 = spy.float3(0, 1, 0)):
         super().__init__()
         self.width = width
         self.height = height
         self.position = position
-        self.up = upward # global up
+        self.up = up # global up
         self.upward = self.up
         self.target = target
         self.forward = spy.math.normalize(self.target - self.position)
@@ -33,20 +33,27 @@ class Camera():
         self.move_delta = spy.float3()
         self.rotate_delta = spy.float3()
         # movement scaling
-        self.walking_scaling = 0.2
-        self.running_scaling = 0.5
-        self.movement_scaling = self.walking_scaling
+        self.movement_state = 0 # 0 walking, 1 running
+        self.update_movement_scaling(0.2)
         self.rotation_scaling = 0.005
         self.target_locked = False
         self.changed = False
         # initialize camera axis
         self.configure()
 
-    def update_direction(self, position = None, upward = None, target = None):
+    def update_movement_scaling(self, scaling):
+        self.walking_scaling = scaling
+        self.running_scaling = 2.5 * scaling
+        if self.movement_state == 0:
+            self.movement_scaling = self.walking_scaling
+        if self.movement_state == 1:
+            self.movement_scaling = self.running_scaling
+
+    def update_direction(self, position = None, up = None, target = None):
         if position != None:
             self.position = position
-        if upward != None:
-            self.up = upward # global up
+        if up != None:
+            self.up = up # global up
             self.upward = self.up
         if target != None:
             self.target = target
@@ -59,7 +66,7 @@ class Camera():
         # camera axis
         if self.target_locked:
             self.forward = spy.math.normalize(self.target - self.position)
-        self.right = spy.math.normalize(spy.math.cross(self.forward, self.upward))
+        self.right = spy.math.normalize(spy.math.cross(self.forward, self.up))
         self.upward = spy.math.normalize(spy.math.cross(self.right, self.forward))
         # image vectors
         fov_radians = spy.math.radians(self.fov)
@@ -111,8 +118,10 @@ class Camera():
             if event.key == spy.KeyCode.left_shift:
                 if event.is_key_press():
                     self.movement_scaling = self.running_scaling
+                    self.movement_state = 1
                 if event.is_key_release():
                     self.movement_scaling = self.walking_scaling
+                    self.movement_state = 0
 
     def on_mouse_event(self, event: spy.MouseEvent):
         self.rotate_delta = spy.float2()
@@ -124,3 +133,44 @@ class Camera():
             if self.mouse_hold:
                 self.rotate_delta = event.pos - self.mouse_position
             self.mouse_position = event.pos
+
+    def bind(self, cursor: spy.ShaderCursor):
+        cursor["position"] = self.position
+        cursor["view"] = self.view
+        cursor["projection"] = self.projection
+        cursor["resolution"] = spy.float2(self.width, self.height)
+
+    def ui_layout(self, app: App, parent = None):
+        self.ui_group = spy.ui.Group(parent, "Camera")
+        def fov_changed(input):
+            self.fov = self.ui_fov.value
+            self.changed = True
+        self.ui_fov = spy.ui.DragFloat(parent = self.ui_group, label = "fov", min = 10, max = 120, speed = 0.5, callback = fov_changed)
+        def position_changed(input):
+            self.position = self.ui_position.value
+            self.changed = True
+        self.ui_position = spy.ui.DragFloat3(parent = self.ui_group, label = "position", speed = 0.05, callback = position_changed)
+        def upward_changed(input):
+            self.up = spy.math.normalize(self.ui_up.value)
+            self.changed = True
+        self.ui_up = spy.ui.DragFloat3(parent = self.ui_group, label = "up", speed = 0.05, callback = upward_changed)
+        def target_changed(input):
+            self.target = self.ui_target.value
+            self.forward = spy.math.normalize(self.target - self.position)
+            self.changed = True
+        self.ui_target = spy.ui.DragFloat3(parent = self.ui_group, label = "target", speed = 0.05 ,callback = target_changed)
+        def target_locked_changed(input):
+            self.target_locked = self.ui_target_locked.value
+            self.changed = True
+        self.ui_target_locked = spy.ui.CheckBox(parent = self.ui_group, label = "target locked", callback = target_locked_changed)
+        def moment_scaling_changed(input):
+            self.update_movement_scaling(self.ui_moment_scaling.value)
+        self.ui_moment_scaling = spy.ui.DragFloat(parent = self.ui_group, label = "moment scaling", min = 0.001, max = 10.0, speed = 0.05 ,callback = moment_scaling_changed)
+
+    def ui_update(self, app: App):
+        self.ui_fov.value = self.fov
+        self.ui_position.value = self.position
+        self.ui_target.value = self.target
+        self.ui_up.value = self.up
+        self.ui_target_locked.value = self.target_locked
+        self.ui_moment_scaling.value = self.walking_scaling
