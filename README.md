@@ -4,6 +4,11 @@
 
 - A real-time viewer for 3DGS scene implemented in python with SlangPy and Slang shaders
 - shader implementation and pipeline setup heavily inspired by [3D Gaussian Splatting in a Weekend](https://bfeldman.me/3dgs-weekend/?via=dailydev)
+### Controls
+- `w`,`a`,`s`,`d` for camera movement, `e`,`q` for moving up and down.
+- `1` output the current frame to `tev` (do note that `tev` needs to be pre-opened!)
+- `2` save current frame to `../captured/screenshot.png`
+- `esc` for closing the app
 
 ## Dependencies
 - Python >= 3.9
