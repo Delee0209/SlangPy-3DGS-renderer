@@ -5,10 +5,30 @@ import gsply as ply
 from App import *
 from Camera import *
 
+# Info class for FPS counter
+class Info:
+    def __init__(self):
+        self.fps_text = None
+        self.primitive_count_text = None
+        self.fps_avg = 0.0
+        self.timer = spy.Timer()
+
+    def ui_layout(self, app: App, parent):
+        group = spy.ui.Group(parent, "Info")
+        self.fps_text = spy.ui.Text(group, " ")
+        self.primitive_count_text = spy.ui.Text(group, " ")
+
+    def ui_update(self, app: App, primitive_count):
+        elapsed = self.timer.elapsed_s()
+        self.timer.reset()
+        self.fps_avg = 0.95 * self.fps_avg + 0.05 * (1.0 / elapsed)
+        self.fps_text.text = f"FPS: {self.fps_avg:.2f}"
+        self.primitive_count_text.text = f"Drew Primitive: {primitive_count:d}"
+
 class GaussianSplattingRenderer:
     def __init__(self,
-                 width: int = 1200,
-                 height: int = 900,
+                 width: int = 800,
+                 height: int = 800,
                  clear_value: spy.float3 = spy.float3(0.0)):
         self.width, self.height = width, height
         self.app = App(title = 'GaussianSplattingRenderer',
@@ -27,6 +47,7 @@ class GaussianSplattingRenderer:
                              position = spy.float3(0, -0.08, 0.25),
                              up = spy.float3(0, -1, 0))
         self.camera.target_locked = False
+        self.info = Info()
         # primitives
         self.count = 0 # point cloud size
         self.sh_order = 0
@@ -64,6 +85,7 @@ class GaussianSplattingRenderer:
         # shN required special handling where different order will have various length of coefficient
         gaussians[:, 14:14 + self.ply.shN[0].size] = self.ply.shN.reshape(n, -1)     # shN
         self.primitives = gaussians
+        self.order = np.array([0])
 
     def bind(self, cursor: spy.ShaderCursor):
         # camera constant buffer
@@ -110,6 +132,7 @@ class GaussianSplattingRenderer:
         self.order_buffer = self.device.create_buffer(usage = spy.BufferUsage.unordered_access | spy.BufferUsage.shader_resource,
                                                         label = "order_buffer",
                                                         data = order_data)
+        
         # setup rasterization pipeline
         self.rasterizer = spy.RasterizerDesc({"cull_mode": spy.CullMode.none})
         self.rasterizer_program = self.device.load_program("shaders/GaussianSplatting.slang", ["vertex", "fragment"])
@@ -169,7 +192,8 @@ class GaussianSplattingRenderer:
         self.camera.changed = True
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 310))
+        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 380))
+        self.info.ui_layout(app, window)
         self.ui_group = spy.ui.Group(window, "Parameters")
         def splat_extent_changed(input):
             self.splat_extent = self.ui_splat_extent.value
@@ -181,6 +205,7 @@ class GaussianSplattingRenderer:
         self.ui_splat_extent.value = self.splat_extent
         # camera ui
         self.camera.ui_update(app)
+        self.info.ui_update(app, len(self.order))
 
     def run(self):
         self.prepare()
