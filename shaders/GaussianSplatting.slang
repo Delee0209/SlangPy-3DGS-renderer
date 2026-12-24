@@ -1,5 +1,7 @@
 import SphericalHarmonic;
 
+// - - - Global Buffers - - - 
+
 struct Gaussian
 {
     float3 mean;
@@ -18,6 +20,7 @@ struct Camera
     float4x4 view;
     float4x4 projection;
     float2 resolution;
+    int frame_number;
 }
 ConstantBuffer<Camera> camera;
 
