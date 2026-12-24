@@ -106,7 +106,8 @@ class PointCloudRenderer:
                                                                                    "depth_write_enable": True,
                                                                                    "depth_func": spy.ComparisonFunc.less,
                                                                                    "stencil_enable": False},
-                                                                  targets = [{"format": spy.Format.rgba32_float}])
+                                                                  targets = [{"format": spy.Format.rgba32_float}],
+                                                                  rasterizer = self.rasterizer)
 
     def preprocess(self, app: App):
         self.camera.update()

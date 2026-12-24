@@ -23,7 +23,7 @@ class Info:
         self.timer.reset()
         self.fps_avg = 0.95 * self.fps_avg + 0.05 * (1.0 / elapsed)
         self.fps_text.text = f"FPS: {self.fps_avg:.2f}"
-        self.primitive_count_text.text = f"Drew Primitive: {primitive_count:d}"
+        self.primitive_count_text.text = f"Instance: {primitive_count:d}"
 
 class GaussianSplattingRenderer:
     def __init__(self,
@@ -73,7 +73,7 @@ class GaussianSplattingRenderer:
         print('loaded scene with ' + str(self.count) + " primitives")
         # find center of the scene
         self.camera.update_direction(target = spy.float3(np.mean(self.ply.means, axis=0)))
-        # pack gaussians to match GPU gaussian struct with numpy vectorize
+        # pack gaussians to match GPU gaussian struct with numpy vectorized operation
         n = self.count
         # 3 mean + 3 scale + 4 rotation + 1 opacity + 16 * 3 SH
         gaussians = np.zeros((n, 59), dtype=np.float32)
@@ -144,7 +144,8 @@ class GaussianSplattingRenderer:
                                                                               "enable_blend": True,
                                                                               "color": {"src_factor": spy.BlendFactor.src_alpha,
                                                                                         "dst_factor": spy.BlendFactor.inv_src_alpha,
-                                                                                        "op": spy.BlendOp.add}}])
+                                                                                        "op": spy.BlendOp.add}}],
+                                                                  rasterizer = self.rasterizer)
 
     def sort_primitives(self):
         means = np.asarray(self.ply.means, dtype=np.float32)
@@ -192,8 +193,10 @@ class GaussianSplattingRenderer:
         self.camera.changed = True
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 380))
+        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 390))
+        # info ui
         self.info.ui_layout(app, window)
+        # parameters ui
         self.ui_group = spy.ui.Group(window, "Parameters")
         def splat_extent_changed(input):
             self.splat_extent = self.ui_splat_extent.value
@@ -205,6 +208,7 @@ class GaussianSplattingRenderer:
         self.ui_splat_extent.value = self.splat_extent
         # camera ui
         self.camera.ui_update(app)
+        # info ui
         self.info.ui_update(app, len(self.order))
 
     def run(self):

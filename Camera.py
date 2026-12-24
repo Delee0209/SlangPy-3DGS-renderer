@@ -26,6 +26,7 @@ class Camera():
         self.forward = spy.math.normalize(self.target - self.position)
         self.fov = fov
         self.timer = spy.Timer()
+        self.frame_number = 0
         # movement control related
         self.mouse_hold = False
         self.mouse_position = spy.float2()
@@ -75,7 +76,7 @@ class Camera():
         self.w = spy.math.normalize(self.forward)
         # view and projection matrix
         self.view = spy.math.matrix_from_look_at(self.position, self.target if self.target_locked else self.position + self.forward , self.upward)
-        self.projection = spy.math.perspective(spy.math.radians(self.fov), self.width / self.height, 0.05, 10.0)
+        self.projection = spy.math.perspective(spy.math.radians(self.fov), self.width / self.height, 0.05, 100.0)
 
 
     def update(self):
@@ -107,9 +108,11 @@ class Camera():
         # re-configure the camera if any changes are made
         if self.changed:
             # self.target = self.position + self.forward
+            self.frame_number = 0
             self.upward = self.up
             self.configure()
             self.changed = False
+        self.frame_number += 1
 
     def on_keyboard_event(self, event: spy.KeyboardEvent):
         if event.is_key_press() or event.is_key_release():
@@ -139,6 +142,7 @@ class Camera():
         cursor["view"] = self.view
         cursor["projection"] = self.projection
         cursor["resolution"] = spy.float2(self.width, self.height)
+        cursor["frame_number"] = self.frame_number
 
     def ui_layout(self, app: App, parent = None):
         self.ui_group = spy.ui.Group(parent, "Camera")
