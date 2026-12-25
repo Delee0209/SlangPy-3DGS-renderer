@@ -1,5 +1,5 @@
 import SphericalHarmonic;
-import Random;
+import Common;
 
 // - - - Global Buffers - - - 
 
@@ -92,6 +92,27 @@ float3x3 project_covariance(in float3 center, in float3x3 covariance)
     return mul(mul(transform, covariance), transpose(transform));
 }
 
+float plane_depth(in float2 ndc, in float3 mean, in float3 center, in float3x3 covariance, in float mean_depth)
+{
+    // temporary fix for the unstable covariance - needle artifacts
+    covariance = regularized(covariance, 1e-4f);
+    // calculate plane normal
+    float3 plane_normal = normalize(mul(camera.view, float4(mul(inverse(covariance), mean - camera.position), 0.f)).xyz);
+    // constructing ray from ndc coordinate
+    float4 dir = mul(inverse(camera.projection), float4(ndc, 0.5f, 1.f));
+    float3 ray = normalize(dir.xyz / dir.w);
+    // calculate intersection point
+    float denominator = dot(plane_normal, ray);
+    if (abs(denominator) < 1e-4f) return mean_depth;
+    float t = dot(plane_normal, center) / denominator;
+    float3 intersection = ray * t;
+    if (t <= 0) return mean_depth;
+    // project intersection back to ndc
+    float4 clip = mul(camera.projection, float4(intersection, 1.f));
+    // return depth
+    return clip.z / clip.w;
+}
+
 [shader("vertex")]
 VertexOutput vertex(VertexInput input)
 {
@@ -118,11 +139,12 @@ VertexOutput vertex(VertexInput input)
         return output;
     }
 
-    float3x3 covariance = project_covariance(center, covariance_matrix(gaussian.scale, gaussian.rotation));
+    float3x3 covariance = covariance_matrix(gaussian.scale, gaussian.rotation);
+    float3x3 projected_covariance = project_covariance(center, covariance);
 
-    float a = covariance[0][0] + 0.3f,
-          b = covariance[1][0],
-          d = covariance[1][1] + 0.3f;
+    float a = projected_covariance[0][0] + 0.3f,
+          b = projected_covariance[1][0],
+          d = projected_covariance[1][1] + 0.3f;
 
     float determinant = a * d - b * b;
     float mid = 0.5f * (a + d);
@@ -135,10 +157,10 @@ VertexOutput vertex(VertexInput input)
     float2 b1 = 3.f * sqrt(lam1) * e1;
     float2 b2 = 3.f * sqrt(lam2) * e2;
 
-    float2 delta_ndc = (input.position.x * b1 + input.position.y * b2) / (camera.resolution * 0.5f);
+    float2 output_ndc = ndc.xy + (input.position.x * b1 + input.position.y * b2) / (camera.resolution * 0.5f);
 
     VertexOutput output;
-    output.position = float4(ndc.xy + delta_ndc, ndc.z, 1.f);
+    output.position = float4(output_ndc, plane_depth(output_ndc, gaussian.mean, center, covariance, ndc.z), 1.f);
     output.location = input.position;
     output.color = color_from_sh(parameters.sh_order, normalize(gaussian.mean - camera.position), gaussian.sh);
     output.opacity = 1.f / (1.f + exp(-gaussian.opacity));
