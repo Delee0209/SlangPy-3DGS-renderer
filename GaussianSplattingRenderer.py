@@ -38,7 +38,7 @@ class GaussianSplattingRenderer:
                        width = self.width,
                        height = self.height,
                        display_format = spy.Format.rgba8_unorm,
-                       backend = spy.DeviceType.vulkan) # note that only vulkan support SV_PointSize
+                       backend = spy.DeviceType.vulkan)
         self.device: spy.Device = self.app.device
         self.camera = Camera(width = self.width,
                              height = self.height,
@@ -103,7 +103,7 @@ class GaussianSplattingRenderer:
         cursor["near_plane"] = self.near_plane
 
     def prepare(self):
-        # vertex and index buffer for screen-space quad for instanced rendering
+        # setup screen-space quad for instanced rendering
         self.vertices = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
         self.indices = [[0, 1, 2], [2, 3, 0]]
         vertex_data = np.array(self.vertices, dtype = np.float32).flatten()
@@ -114,7 +114,6 @@ class GaussianSplattingRenderer:
         self.index_buffer = self.device.create_buffer(usage = spy.BufferUsage.index_buffer | spy.BufferUsage.shader_resource,
                                                       label = "index_buffer",
                                                       data = index_data)
-
         input_elements = [{"semantic_name" : "POSITION",
                            "semantic_index" : 0,
                            "format" : spy.Format.rg32_float,
@@ -122,7 +121,7 @@ class GaussianSplattingRenderer:
         self.input_layout = self.device.create_input_layout(input_elements = input_elements,
                                                             vertex_streams = [{"stride": 2 * 4}])
 
-        # primitive buffer
+        # primitive buffer for packed gaussian data
         primitive_data = np.array(self.primitives, dtype = np.float32).flatten()
         self.primitive_buffer = self.device.create_buffer(usage = spy.BufferUsage.unordered_access | spy.BufferUsage.shader_resource,
                                                           label = "primitive_buffer",
@@ -136,7 +135,6 @@ class GaussianSplattingRenderer:
         # setup rasterization pipeline
         self.rasterizer = spy.RasterizerDesc({"cull_mode": spy.CullMode.none})
         self.rasterizer_program = self.device.load_program("shaders/GaussianSplatting.slang", ["vertex", "fragment"])
-
         self.render_pipeline = self.device.create_render_pipeline(program = self.rasterizer_program,
                                                                   input_layout = self.input_layout,
                                                                   primitive_topology = spy.PrimitiveTopology.triangle_list,
@@ -170,6 +168,7 @@ class GaussianSplattingRenderer:
         commend_encoder = app.command_encoder
         render_texture = app.frame
         render_pass = {"color_attachments": [{"view": render_texture.create_view({}), "clear_value": self.clear_value}]}
+        # gaussian splatting pass
         with commend_encoder.begin_render_pass(render_pass) as pass_encoder:
             shader = pass_encoder.bind_pipeline(self.render_pipeline)
             cursor = spy.ShaderCursor(shader)

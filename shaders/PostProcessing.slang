@@ -1,4 +1,4 @@
-void accumulate(in float4 output, inout float4 pixel, in int frame_number)
+void accumulate(in float4 output, inout float4 accumulated, in int frame_number)
 {
-    pixel = pixel + (output - pixel) / frame_number;
+    accumulated = accumulated + (output - accumulated) / frame_number;
 }

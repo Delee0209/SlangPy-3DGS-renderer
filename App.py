@@ -82,6 +82,8 @@ class App:
                     spy.tev.show_async(self.frame)
             elif event.key == spy.KeyCode.key2:
                 if self.frame:
+                    # make sure /capture exist
+                    Path("./captured").mkdir(exist_ok = True)
                     bitmap = self.frame.to_bitmap()
                     bitmap.convert(spy.Bitmap.PixelFormat.rgb,
                                    spy.Bitmap.ComponentType.uint8,

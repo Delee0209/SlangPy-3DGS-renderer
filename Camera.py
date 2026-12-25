@@ -76,7 +76,7 @@ class Camera():
         self.w = spy.math.normalize(self.forward)
         # view and projection matrix
         self.view = spy.math.matrix_from_look_at(self.position, self.target if self.target_locked else self.position + self.forward , self.upward)
-        self.projection = spy.math.perspective(spy.math.radians(self.fov), self.width / self.height, 0.05, 100.0)
+        self.projection = spy.math.perspective(spy.math.radians(self.fov), self.width / self.height, 0.05, 1000.0)
 
 
     def update(self):

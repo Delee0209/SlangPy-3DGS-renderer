@@ -17,13 +17,15 @@ class Info:
         group = spy.ui.Group(parent, "Info")
         self.fps_text = spy.ui.Text(group, " ")
         self.primitive_count_text = spy.ui.Text(group, " ")
+        self.accumulated_frame_text = spy.ui.Text(group, " ")
 
-    def ui_update(self, app: App, primitive_count):
+    def ui_update(self, app: App, primitive_count, accumulated_frame):
         elapsed = self.timer.elapsed_s()
         self.timer.reset()
         self.fps_avg = 0.95 * self.fps_avg + 0.05 * (1.0 / elapsed)
         self.fps_text.text = f"FPS: {self.fps_avg:.2f}"
         self.primitive_count_text.text = f"Instance: {primitive_count:d}"
+        self.accumulated_frame_text.text = f"Accumulated: {accumulated_frame:d} SPP"
 
 class StochasticSplattingRenderer:
     def __init__(self,
@@ -38,7 +40,7 @@ class StochasticSplattingRenderer:
                        width = self.width,
                        height = self.height,
                        display_format = spy.Format.rgba8_unorm,
-                       backend = spy.DeviceType.vulkan) # note that only vulkan support SV_PointSize
+                       backend = spy.DeviceType.vulkan)
         self.device: spy.Device = self.app.device
         self.camera = Camera(width = self.width,
                              height = self.height,
@@ -53,13 +55,14 @@ class StochasticSplattingRenderer:
         self.sh_order = 0
         # rendering
         self.depth_format = spy.Format.d32_float
-        self.output_format = spy.Format.rgba32_float
+        self.output_format = self.app.frame_format
         self.clear_value = spy.float4(clear_value, 1.0)
         self.near_plane = 0.01
         self.splat_extent = 3.0
         # hooking to app
         self.app.preprocess = self.preprocess
         self.app.render = self.render
+        self.app.postprocess = self.postprocess
         self.app.external_keyboard_event = self.on_keyboard_event
         self.app.external_mouse_event = self.on_mouse_event
         self.app.external_resize = self.on_resize
@@ -105,7 +108,7 @@ class StochasticSplattingRenderer:
         cursor["near_plane"] = self.near_plane
 
     def prepare(self):
-        # vertex and index buffer for screen-space quad for instanced rendering
+        # setup screen-space quad for instanced rendering
         self.vertices = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
         self.indices = [[0, 1, 2], [2, 3, 0]]
         vertex_data = np.array(self.vertices, dtype = np.float32).flatten()
@@ -116,7 +119,6 @@ class StochasticSplattingRenderer:
         self.index_buffer = self.device.create_buffer(usage = spy.BufferUsage.index_buffer | spy.BufferUsage.shader_resource,
                                                       label = "index_buffer",
                                                       data = index_data)
-
         input_elements = [{"semantic_name" : "POSITION",
                            "semantic_index" : 0,
                            "format" : spy.Format.rg32_float,
@@ -132,14 +134,14 @@ class StochasticSplattingRenderer:
                                                         usage = spy.TextureUsage.shader_resource | spy.TextureUsage.depth_stencil,
                                                         label = "depth")
         # output texture
-        self.output_texture = self.device.create_texture(format = spy.Format.rgba32_float,
+        self.output_texture = self.device.create_texture(format = self.output_format,
                                                          width = self.width,
                                                          height = self.height,
                                                          mip_count = 1,
                                                          usage = spy.TextureUsage.shader_resource | spy.TextureUsage.render_target,
                                                          label = "output")
 
-        # primitive buffer
+        # primitive buffer for packed gaussian datas
         primitive_data = np.array(self.primitives, dtype = np.float32).flatten()
         self.primitive_buffer = self.device.create_buffer(usage = spy.BufferUsage.unordered_access | spy.BufferUsage.shader_resource,
                                                           label = "primitive_buffer",
@@ -161,8 +163,9 @@ class StochasticSplattingRenderer:
                                                                                    "depth_write_enable": True,
                                                                                    "depth_func": spy.ComparisonFunc.less,
                                                                                    "stencil_enable": False},
-                                                                  targets = [{"format": spy.Format.rgba32_float}],
+                                                                  targets = [{"format": self.output_format}],
                                                                   rasterizer = self.rasterizer)
+        
         # setup module for post processing (accumulation)
         self.module = spy.Module.load_from_file(self.device, 'shaders/PostProcessing.slang')
 
@@ -174,7 +177,7 @@ class StochasticSplattingRenderer:
         # Filter Gaussians behind the camera
         visible = np.flatnonzero(depth < -self.near_plane)
         self.order = visible.astype(np.int32)
-        # upload ordered index to GPU buffer
+        # upload filtered "unordered" index to GPU buffer
         if len(self.order) == 0: # make sure there is always at least 1 instance
             self.order = np.array([0])
         self.order_buffer.copy_from_numpy(np.asarray(self.order, dtype=np.int32))
@@ -192,7 +195,7 @@ class StochasticSplattingRenderer:
                                                     "depth_load_op": spy.LoadOp.clear,
                                                     "depth_store_op": spy.StoreOp.dont_care,
                                                     "depth_clear_value": 1.0}}
-        # gaussian splatting pass
+        # stochastic splatting pass
         with commend_encoder.begin_render_pass(render_pass) as pass_encoder:
             shader = pass_encoder.bind_pipeline(self.render_pipeline)
             cursor = spy.ShaderCursor(shader)
@@ -203,6 +206,8 @@ class StochasticSplattingRenderer:
                                            "index_buffer" : self.index_buffer,
                                            "index_format" : spy.IndexFormat.uint32})
             pass_encoder.draw_indexed({"vertex_count": 6, "instance_count": len(self.order)})
+
+    def postprocess(self, app: App):
         # accumulation pass
         self.module.accumulate(self.output_texture, app.frame, self.camera.frame_number)
 
@@ -216,6 +221,7 @@ class StochasticSplattingRenderer:
         self.width, self.height = self.app.width, self.app.height
         self.camera.width, self.camera.height = self.width, self.height
         self.camera.changed = True
+        # resizing depth texture
         if self.depth_texture.width != self.width or self.depth_texture.height != self.height:
             self.depth_texture = self.device.create_texture(format = self.depth_format,
                                                             width = self.width,
@@ -223,8 +229,9 @@ class StochasticSplattingRenderer:
                                                             mip_count = 1,
                                                             usage = spy.TextureUsage.shader_resource | spy.TextureUsage.depth_stencil,
                                                             label = "depth")
+        # resizing output texture
         if self.output_texture.width != self.width or self.output_texture.height != self.height:
-            self.output_texture = self.device.create_texture(format = spy.Format.rgba32_float,
+            self.output_texture = self.device.create_texture(format = self.output_format,
                                                              width = self.width,
                                                              height = self.height,
                                                              mip_count = 1,
@@ -232,7 +239,7 @@ class StochasticSplattingRenderer:
                                                              label = "output")
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "3DGS Renderer", size=spy.float2(480, 390))
+        window = spy.ui.Window(app.screen, "Stochastic Splatting Renderer", size=spy.float2(480, 410))
         # info ui
         self.info.ui_layout(app, window)
         # parameters ui
@@ -249,7 +256,7 @@ class StochasticSplattingRenderer:
         # camera ui
         self.camera.ui_update(app)
         # info ui
-        self.info.ui_update(app, len(self.order))
+        self.info.ui_update(app, len(self.order), self.camera.frame_number)
 
     def run(self):
         self.prepare()

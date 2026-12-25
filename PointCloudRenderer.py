@@ -5,10 +5,30 @@ import gsply as ply
 from App import *
 from Camera import *
 
+# Info class for FPS counter
+class Info:
+    def __init__(self):
+        self.fps_text = None
+        self.primitive_count_text = None
+        self.fps_avg = 0.0
+        self.timer = spy.Timer()
+
+    def ui_layout(self, app: App, parent):
+        group = spy.ui.Group(parent, "Info")
+        self.fps_text = spy.ui.Text(group, " ")
+        self.primitive_count_text = spy.ui.Text(group, " ")
+
+    def ui_update(self, app: App, primitive_count):
+        elapsed = self.timer.elapsed_s()
+        self.timer.reset()
+        self.fps_avg = 0.95 * self.fps_avg + 0.05 * (1.0 / elapsed)
+        self.fps_text.text = f"FPS: {self.fps_avg:.2f}"
+        self.primitive_count_text.text = f"Instance: {primitive_count:d}"
+
 class PointCloudRenderer:
     def __init__(self,
-                 width: int = 1200,
-                 height: int = 900,
+                 width: int = 800,
+                 height: int = 800,
                  clear_value: spy.float3 = spy.float3(0.0)):
         self.width, self.height = width, height
         self.app = App(title = 'PointCloudRenderer',
@@ -27,6 +47,7 @@ class PointCloudRenderer:
                              position = spy.float3(0, -0.08, 0.25),
                              up = spy.float3(0, -1, 0))
         self.camera.target_locked = False
+        self.info = Info()
         # primitives
         self.count = 0 # point cloud size
         self.sh_order = 0
@@ -72,6 +93,7 @@ class PointCloudRenderer:
         cursor["point_scale"] = self.point_scale
 
     def prepare(self):
+        # setup primitive buffer for packed point data (location + sh coefficient)
         primitive_data = np.array(self.primitives, dtype = np.float32).flatten()
         self.vertex_buffer = self.device.create_buffer(usage = spy.BufferUsage.vertex_buffer | spy.BufferUsage.shader_resource,
                                                        label = "vertex_buffer",
@@ -88,16 +110,17 @@ class PointCloudRenderer:
         self.input_layout = self.device.create_input_layout(input_elements = input_elements,
                                                             vertex_streams = [{"stride": len(self.primitives[0]) * 4}])
 
+        # depth texture
         self.depth_texture = self.device.create_texture(format = self.depth_format,
                                                         width = self.width,
                                                         height = self.height,
                                                         mip_count = 1,
                                                         usage = spy.TextureUsage.shader_resource | spy.TextureUsage.depth_stencil,
                                                         label = "depth")
-        
+
+        # setup rasterization pipeline
         self.rasterizer = spy.RasterizerDesc({"cull_mode": spy.CullMode.none})
         self.rasterizer_program = self.device.load_program("shaders/PointCloud.slang", ["vertex", "fragment"])
-
         self.render_pipeline = self.device.create_render_pipeline(program = self.rasterizer_program,
                                                                   input_layout = self.input_layout,
                                                                   primitive_topology = spy.PrimitiveTopology.point_list,
@@ -140,6 +163,7 @@ class PointCloudRenderer:
         self.width, self.height = self.app.width, self.app.height
         self.camera.width, self.camera.height = self.width, self.height
         self.camera.changed = True
+        # resize depth texture
         if self.depth_texture.width != self.width or self.depth_texture.height != self.height:
             self.depth_texture = self.device.create_texture(format = self.depth_format,
                                                             width = self.width,
@@ -149,7 +173,10 @@ class PointCloudRenderer:
                                                             label = "depth")
 
     def ui_layout(self, app: App):
-        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(480, 310))
+        window = spy.ui.Window(app.screen, "Point Cloud Renderer", size=spy.float2(480, 390))
+        # info ui
+        self.info.ui_layout(app, window)
+        # parameter ui
         self.ui_group = spy.ui.Group(window, "Parameters")
         def point_scale_changed(input):
             self.point_scale = self.ui_point_scale.value
@@ -161,6 +188,8 @@ class PointCloudRenderer:
         self.ui_point_scale.value = self.point_scale
         # camera ui
         self.camera.ui_update(app)
+        # info ui
+        self.info.ui_update(app, self.count)
 
     def run(self):
         self.prepare()
