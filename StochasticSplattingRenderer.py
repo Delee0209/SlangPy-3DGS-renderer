@@ -187,7 +187,7 @@ class StochasticSplattingRenderer:
         self.sort_primitives()
 
     def render(self, app: App):
-        commend_encoder = app.command_encoder
+        command_encoder = app.command_encoder
         render_texture = self.output_texture
         render_pass = {"color_attachments": [{"view": render_texture.create_view({}), 
                                               "clear_value": self.clear_value}],
@@ -196,7 +196,7 @@ class StochasticSplattingRenderer:
                                                     "depth_store_op": spy.StoreOp.dont_care,
                                                     "depth_clear_value": 1.0}}
         # stochastic splatting pass
-        with commend_encoder.begin_render_pass(render_pass) as pass_encoder:
+        with command_encoder.begin_render_pass(render_pass) as pass_encoder:
             shader = pass_encoder.bind_pipeline(self.render_pipeline)
             cursor = spy.ShaderCursor(shader)
             self.bind(cursor)

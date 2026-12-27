@@ -136,14 +136,14 @@ class PointCloudRenderer:
         self.camera.update()
 
     def render(self, app: App):
-        commend_encoder = app.command_encoder
+        command_encoder = app.command_encoder
         render_texture = app.frame
         render_pass = {"color_attachments": [{"view": render_texture.create_view({}), "clear_value": self.clear_value}],
                        "depth_stencil_attachment": {"view": self.depth_texture.create_view({}),
                                                     "depth_load_op": spy.LoadOp.clear,
                                                     "depth_store_op": spy.StoreOp.dont_care,
                                                     "depth_clear_value": 1.0}}
-        with commend_encoder.begin_render_pass(render_pass) as pass_encoder:
+        with command_encoder.begin_render_pass(render_pass) as pass_encoder:
             shader = pass_encoder.bind_pipeline(self.render_pipeline)
             cursor = spy.ShaderCursor(shader)
             self.camera_bind(cursor.camera)

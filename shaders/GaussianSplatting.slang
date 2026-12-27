@@ -75,8 +75,7 @@ float3x3 covariance_matrix(in float3 scale, in float4 rotation)
 {
     float3x3 rs = mul(quaternion_matrix(rotation), scale_matrix(scale));
     float3x3 covariance = mul(rs, transpose(rs));
-
-    return covariance; // skip filp operation here (added when needed)
+    return covariance;
 }
 
 float3x3 project_covariance(in float3 center, in float3x3 covariance)
@@ -120,8 +119,8 @@ VertexOutput vertex(VertexInput input)
     float a = covariance[0][0] + 0.3f,
           b = covariance[1][0],
           d = covariance[1][1] + 0.3f;
-
     float determinant = a * d - b * b;
+
     float mid = 0.5f * (a + d);
     float radius = sqrt(max(mid * mid - determinant, 0.f));
     float lam1 = max(mid + radius, 0.01f);
@@ -161,4 +160,74 @@ float4 fragment(FragmentInput input) : SV_Target
     if (alpha < 0.0001f) discard;
 
     return float4(input.color, alpha);
+}
+
+// - - - compute kernel - - -
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void kernel(uint3 thread_id: SV_DispatchThreadID, RWTexture2D<float4> frame, uniform float4 clear_value, uniform int primitive_count)
+{
+    uint2 pixel = thread_id.xy;
+    uint2 dimension;
+    frame.GetDimensions(dimension.x, dimension.y);
+    if (any(pixel >= dimension)) return;
+
+    float2 pixel_pos = float2(pixel) + 0.5f;
+
+    float3 color = 0.f;
+    float transmittance = 1.f;
+
+    for (int i = 0; i < primitive_count; ++i)
+    {
+        uint primitive_id = order[i];
+        Gaussian gaussian = gaussians[primitive_id];
+
+        float3 view_pos = mul(camera.view, float4(gaussian.mean, 1.f)).xyz;
+        float4 clip = mul(camera.projection, float4(view_pos, 1.f));
+
+        float3 s = exp(gaussian.scale);
+        float r = parameters.splat_extent * max(s.x, max(s.y, s.z));
+        if (clip.w <= 0.f || view_pos.z + r >= -parameters.near_plane)
+            continue;
+
+        float inv_w = rcp(clip.w);
+        float3 ndc = clip.xyz * inv_w;
+        float2 mean = float2(
+            (ndc.x * 0.5f + 0.5f) * camera.resolution.x,
+            (0.5f - ndc.y * 0.5f) * camera.resolution.y
+        );
+
+        float2 delta = pixel_pos - mean;
+
+        float3x3 cov3d = covariance_matrix(gaussian.scale, gaussian.rotation);
+        float3x3 cov2d = project_covariance(view_pos, cov3d);
+
+        float a = cov2d[0][0] + 0.3f;
+        float b = cov2d[1][0];
+        float d = cov2d[1][1] + 0.3f;
+        float det = a * d - b * b;
+        if (det <= 0.f) continue;
+
+        float3 conic = float3(d, b, a) / det;
+        float power = -0.5f * (conic.x * delta.x * delta.x +
+                               2.f * conic.y * delta.x * delta.y +
+                               conic.z * delta.y * delta.y);
+        if (power < -9.f) continue;
+
+        float opacity = rcp(1.f + exp(-gaussian.opacity));
+        float alpha = min(0.99f, opacity * exp(power));
+        if (alpha < 0.001f) continue;
+
+        float3 view_dir = normalize(gaussian.mean - camera.position);
+        float3 splat_color = color_from_sh(parameters.sh_order, view_dir, gaussian.sh);
+
+        color += transmittance * alpha * splat_color;
+        transmittance *= (1.f - alpha);
+
+        if (transmittance < 0.001f) break;
+    }
+
+    color += transmittance * clear_value.xyz;
+    frame[pixel] = float4(color, 1.f);
 }
