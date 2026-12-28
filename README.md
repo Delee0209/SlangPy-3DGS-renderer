@@ -34,6 +34,7 @@
   - execute `ComputeSplattingRenderer.py` in CMD (`python ComputeSplattingRenderer.py`)
     - then input the path of the `.ply` file
 ### **Debug View**
-- **Point Cloud Renderer** - debug renderer only draw the centroid of each gaussian and the color from SH coefficient
+- **Point Cloud Renderer**
+  - debug renderer only draw the centroid of each gaussian and the color from SH coefficient
   - execute `PointCloudRenderer.py` in CMD (`python PointCloudRenderer.py`)
     - then input the path of the `.ply` file
