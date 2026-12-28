@@ -162,9 +162,10 @@ class App:
         self.command_encoder.blit(display, self.frame)
         # self.command_encoder.set_texture_state(display, spy.ResourceState.present)
         self.configure_gui(display)
-        self.device.submit_command_buffer(self.command_encoder.finish())
-        del display
+        submission_id = self.device.submit_command_buffer(self.command_encoder.finish())
+        self.device.wait_for_submit(submission_id)
         self.surface.present()
+        del display
 
     def run(self): # a skeleton main loop can be filled via hookable functions
         if self.gui and self.ui_layout:
