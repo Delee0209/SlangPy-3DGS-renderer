@@ -20,13 +20,16 @@
 
 ## Run Program
 ### **3D Gaussian Splatting**
-- **Rasterized Splatting Renderer** - rendering the full 3DGS with rendering pipeline using back-to-front sorting and alpha-blending
+- **Rasterized Splatting Renderer**
+  - rendering the full 3DGS with rendering pipeline using back-to-front sorting and alpha-blending
   - execute `GaussianSplattingRenderer.py` in CMD (`python GaussianSplattingRenderer.py`)
     - then input the path of the `.ply` file
-- **Stochastic Splatting Renderer** - rendering the full 3DGS with stochastic transparency ([StochasticSplat](https://ubc-vision.github.io/stochasticsplats/))
+- **Stochastic Splatting Renderer**
+  - rendering the full 3DGS with stochastic transparency ([StochasticSplat](https://ubc-vision.github.io/stochasticsplats/))
   - execute `StochasticSplattingRenderer.py` in CMD (`python StochasticSplattingRenderer.py`)
     - then input the path of the `.ply` file
-- **Compute Splatting Renderer** - rendering the full 3DGS with compute pipeline using front-to-back sorting
+- **Compute Splatting Renderer**
+  - rendering the full 3DGS with compute pipeline using front-to-back sorting
   - still experimental and really inefficient (not recommend testing it out "yet"), the goal is to create pipeline similar to the original 3DGS CUDA implementation
   - execute `ComputeSplattingRenderer.py` in CMD (`python ComputeSplattingRenderer.py`)
     - then input the path of the `.ply` file
