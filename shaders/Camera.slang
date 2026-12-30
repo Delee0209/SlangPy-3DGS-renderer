@@ -6,5 +6,4 @@ struct Camera
     float2 resolution;
     int frame_number;
     float near_plane;
-    float fov;
 }
