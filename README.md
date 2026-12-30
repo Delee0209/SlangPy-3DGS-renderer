@@ -2,7 +2,7 @@
 
 ![未命名](https://hackmd.io/_uploads/rk0E-5y-mg.jpg)
 
-- A real-time viewer for [3DGS](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) scene implemented in python with SlangPy and Slang shaders
+- A real-time viewer for [3DGS](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) scene implemented in python with [SlangPy](https://slangpy.shader-slang.org/en/latest/) and [Slang](https://shader-slang.org/) shaders
 - shader implementation and pipeline setup heavily inspired by [3D Gaussian Splatting in a Weekend](https://bfeldman.me/3dgs-weekend/?via=dailydev)
 ### Controls
 - `w`,`a`,`s`,`d` for camera movement, `e`,`q` for moving up and down.
@@ -22,15 +22,15 @@
 ### **3D Gaussian Splatting**
 - **Rasterized Splatting Renderer**
   - rendering the full 3DGS with rendering pipeline using back-to-front sorting and alpha-blending
-  - execute `GaussianSplattingRenderer.py` in CMD (`python GaussianSplattingRenderer.py`)
+  - execute `RasterizedSplattingRenderer.py` in CMD (`python RasterizedSplattingRenderer.py`)
     - then input the path of the `.ply` file
   - `TODO` - add GPU Frustum Culling and GPU Radix Sorting
 - **Stochastic Splatting Renderer**
-  - rendering the full 3DGS with stochastic transparency ([StochasticSplat](https://ubc-vision.github.io/stochasticsplats/))
+  - rendering the full 3DGS with stochastic transparency ([StochasticSplat](https://ubc-vision.github.io/stochasticsplats/)) and GPU Frustum Culling
   - execute `StochasticSplattingRenderer.py` in CMD (`python StochasticSplattingRenderer.py`)
     - then input the path of the `.ply` file
 - **Compute Splatting Renderer**
-  - rendering the full 3DGS with compute pipeline using front-to-back sorting and GPU Frustum Culling
+  - rendering the full 3DGS with compute pipeline using front-to-back sorting
   - still experimental and really inefficient (not recommend testing it out "yet"), the goal is to create pipeline similar to the original 3DGS CUDA implementation
   - execute `ComputeSplattingRenderer.py` in CMD (`python ComputeSplattingRenderer.py`)
     - then input the path of the `.ply` file
