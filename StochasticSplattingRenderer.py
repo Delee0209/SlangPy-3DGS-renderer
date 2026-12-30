@@ -92,7 +92,19 @@ class StochasticSplattingRenderer:
         self.primitives = gaussians
         self.order = np.array([0])
 
-    def bind(self, cursor: spy.ShaderCursor):
+    def preprocessing_bind(self, cursor: spy.ShaderCursor):
+        # camera constant buffer
+        self.camera.bind(cursor.camera)
+        # primitive buffer
+        cursor["gaussians"] = self.primitive_buffer
+        # order buffer
+        cursor["order"] = self.order_buffer
+        # arg buffer
+        cursor["arg"] = self.arg_buffer
+        # primitive count
+        cursor["primitive_count"] = self.count
+
+    def render_bind(self, cursor: spy.ShaderCursor):
         # camera constant buffer
         self.camera.bind(cursor.camera)
         # parameter constant buffer
@@ -149,8 +161,14 @@ class StochasticSplattingRenderer:
         # prepare the sorting array
         order_data = np.array([i for i in range(self.count)], dtype = np.int32)
         self.order_buffer = self.device.create_buffer(usage = spy.BufferUsage.unordered_access | spy.BufferUsage.shader_resource,
-                                                        label = "order_buffer",
-                                                        data = order_data)
+                                                      label = "order_buffer",
+                                                      data = order_data)
+
+        # setup indirect arg buffer
+        arg_data = np.array([6, 0, 0, 0, 0], dtype = np.uint32)
+        self.arg_buffer = self.device.create_buffer(usage = spy.BufferUsage.unordered_access | spy.BufferUsage.shader_resource | spy.BufferUsage.indirect_argument,
+                                                     label = 'arg_buffer',
+                                                     data = arg_data)
         
         # setup rasterization pipeline
         self.rasterizer = spy.RasterizerDesc({"cull_mode": spy.CullMode.none})
@@ -166,10 +184,14 @@ class StochasticSplattingRenderer:
                                                                   targets = [{"format": self.output_format}],
                                                                   rasterizer = self.rasterizer)
         
+        # setup preprocessing pipeline
+        self.frustum_culling_program = self.device.load_program("shaders/Preprocessing.slang", ["frustum_culling"])
+        self.frustum_culling_pipeline = self.device.create_compute_pipeline(self.frustum_culling_program)
+        
         # setup module for post processing (accumulation)
-        self.module = spy.Module.load_from_file(self.device, 'shaders/PostProcessing.slang')
+        self.module = spy.Module.load_from_file(self.device, 'shaders/Postprocessing.slang')
 
-    def sort_primitives(self):
+    def preprocessing_primitives_CPU(self): # legacy CPU preprocess
         means = np.asarray(self.ply.means, dtype=np.float32)
         view = np.asarray(self.camera.view.to_numpy(), dtype=np.float32)
         # Compute camera-space Z only (depth)
@@ -182,9 +204,19 @@ class StochasticSplattingRenderer:
             self.order = np.array([0])
         self.order_buffer.copy_from_numpy(np.asarray(self.order, dtype=np.int32))
 
+    def preprocessing_primitives_GPU(self, app: App):
+        # reset the draw indirect arg
+        self.arg_buffer.copy_from_numpy(np.array([6, 0, 0, 0, 0], dtype = np.uint32))
+        command_encoder = app.command_encoder
+        with command_encoder.begin_compute_pass() as pass_encoder:
+            shader = pass_encoder.bind_pipeline(self.frustum_culling_pipeline)
+            cursor = spy.ShaderCursor(shader)
+            self.preprocessing_bind(cursor)
+            pass_encoder.dispatch(thread_count = [self.count, 1, 1])
+
     def preprocess(self, app: App):
         self.camera.update()
-        self.sort_primitives()
+        self.preprocessing_primitives_GPU(app)
 
     def render(self, app: App):
         command_encoder = app.command_encoder
@@ -199,13 +231,14 @@ class StochasticSplattingRenderer:
         with command_encoder.begin_render_pass(render_pass) as pass_encoder:
             shader = pass_encoder.bind_pipeline(self.render_pipeline)
             cursor = spy.ShaderCursor(shader)
-            self.bind(cursor)
+            self.render_bind(cursor)
             pass_encoder.set_render_state({"viewports" : [spy.Viewport.from_size(self.width, self.height)],
                                            "scissor_rects" : [spy.ScissorRect.from_size(self.width, self.height)],
                                            "vertex_buffers" : [self.vertex_buffer],
                                            "index_buffer" : self.index_buffer,
                                            "index_format" : spy.IndexFormat.uint32})
-            pass_encoder.draw_indexed({"vertex_count": 6, "instance_count": len(self.order)})
+            # pass_encoder.draw_indexed({"vertex_count": 6, "instance_count": len(self.order)}) # with CPU preprocessing
+            pass_encoder.draw_indexed_indirect(max_draw_count = 1, arg_buffer = self.arg_buffer)
 
     def postprocess(self, app: App):
         # accumulation pass
@@ -256,7 +289,8 @@ class StochasticSplattingRenderer:
         # camera ui
         self.camera.ui_update(app)
         # info ui
-        self.info.ui_update(app, len(self.order), self.camera.frame_number)
+        # self.info.ui_update(app, len(self.order), self.camera.frame_number) # with CPU preprocessing
+        self.info.ui_update(app, self.arg_buffer.to_numpy().view(np.uint32)[1], self.camera.frame_number)
 
     def run(self):
         self.prepare()

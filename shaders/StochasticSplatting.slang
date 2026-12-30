@@ -1,28 +1,14 @@
+import Gaussian;
+import Camera;
 import SphericalHarmonic;
-import Common;
+import RandomNumberGenerator;
 
 // - - - Global Buffers - - - 
 
-struct Gaussian
-{
-    float3 mean;
-    float3 scale;
-    float4 rotation;
-    float opacity;
-    float3 sh[16];
-}
 StructuredBuffer<Gaussian> gaussians;
 
 StructuredBuffer<int> order;
 
-struct Camera
-{
-    float3 position;
-    float4x4 view;
-    float4x4 projection;
-    float2 resolution;
-    int frame_number;
-}
 ConstantBuffer<Camera> camera;
 
 struct Parameters
@@ -48,48 +34,6 @@ struct VertexOutput
     float3 color        : COLOR;
     float opacity       : OPACITY;
     uint instance_id    : ID;
-}
-
-float3x3 quaternion_matrix(in float4 rotation)
-{
-    float4 q = normalize(rotation);
-    float w = q.x, x = q.y, y = q.z, z = q.w;
-    return float3x3(1.0 - 2.0 * y * y - 2.0 * z * z,
-                    2.0 * x * y - 2.0 * w * z,
-                    2.0 * x * z + 2.0 * w * y,
-                    2.0 * x * y + 2.0 * w * z,
-                    1.0 - 2.0 * x * x - 2.0 * z * z,
-                    2.0 * y * z - 2.0 * w * x,
-                    2.0 * x * z - 2.0 * w * y,
-                    2.0 * y * z + 2.0 * w * x,
-                    1.0 - 2.0 * x * x - 2.0 * y * y);
-}
-
-float3x3 scale_matrix(in float3 scale)
-{
-    float3 sigma = exp(scale);
-    return float3x3(sigma.x, 0.f, 0.f,
-                    0.f, sigma.y, 0.f,
-                    0.f, 0.f, sigma.z);
-}
-
-float3x3 covariance_matrix(in float3 scale, in float4 rotation)
-{
-    float3x3 rs = mul(quaternion_matrix(rotation), scale_matrix(scale));
-    float3x3 covariance = mul(rs, transpose(rs));
-
-    return covariance; // skip filp operation here (added when needed)
-}
-
-float3x3 project_covariance(in float3 center, in float3x3 covariance)
-{
-    float2 focal = float2(camera.projection[0][0] * camera.resolution.x * 0.5f,
-                          camera.projection[1][1] * camera.resolution.y * 0.5f);
-    float3x3 jacobian = float3x3(focal.x / center.z, 0.f, -focal.x * center.x / (center.z * center.z),
-                                 0.f, focal.y / center.z, -focal.y * center.y / (center.z * center.z),
-                                 0.f, 0.f, 0.f);
-    float3x3 transform = mul(jacobian, (float3x3)camera.view);
-    return mul(mul(transform, covariance), transpose(transform));
 }
 
 // pop-free plane approximation, currently un-used
@@ -136,7 +80,7 @@ VertexOutput vertex(VertexInput input)
     }
 
     float3x3 covariance = covariance_matrix(gaussian.scale, gaussian.rotation);
-    float3x3 projected_covariance = project_covariance(center, covariance);
+    float3x3 projected_covariance = project_covariance(camera, center, covariance);
 
     float a = projected_covariance[0][0] + 0.3f,
           b = projected_covariance[1][0],

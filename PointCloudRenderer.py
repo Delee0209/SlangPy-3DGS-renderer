@@ -84,9 +84,7 @@ class PointCloudRenderer:
         self.primitives = gaussians
 
     def camera_bind(self, cursor: spy.ShaderCursor):
-        cursor["position"] = self.camera.position
-        cursor["view"] = self.camera.view
-        cursor["projection"] = self.camera.projection
+        self.camera.bind(cursor)
 
     def parameter_bind(self, cursor: spy.ShaderCursor):
         cursor["sh_order"] = self.sh_order
@@ -180,7 +178,7 @@ class PointCloudRenderer:
         self.ui_group = spy.ui.Group(window, "Parameters")
         def point_scale_changed(input):
             self.point_scale = self.ui_point_scale.value
-        self.ui_point_scale = spy.ui.DragFloat(parent = self.ui_group, label = "point scaling", min = 0.001, max = 50, speed = 0.05, callback = point_scale_changed)
+        self.ui_point_scale = spy.ui.DragFloat(parent = self.ui_group, label = "point scaling", min = 0.001, max = 100, speed = 0.05, callback = point_scale_changed)
         # camera ui
         self.camera.ui_layout(app, window)
         

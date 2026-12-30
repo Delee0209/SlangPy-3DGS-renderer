@@ -1,4 +1,5 @@
 import SphericalHarmonic;
+import Camera;
 
 struct VertexInput
 {
@@ -14,12 +15,6 @@ struct VertexOutput
     float size          : SV_PointSize;
 }
 
-struct Camera
-{
-    float3 position;
-    float4x4 view;
-    float4x4 projection;
-}
 ConstantBuffer<Camera> camera;
 
 struct Parameters
