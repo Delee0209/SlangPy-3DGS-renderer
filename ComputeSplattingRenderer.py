@@ -53,7 +53,6 @@ class GaussianSplattingRenderer:
         self.sh_order = 0
         # rendering
         self.clear_value = spy.float4(clear_value, 1.0)
-        self.near_plane = 0.01
         self.splat_extent = 3.0
         # hooking to app
         self.app.preprocess = self.preprocess
@@ -104,7 +103,6 @@ class GaussianSplattingRenderer:
     def parameter_bind(self, cursor: spy.ShaderCursor):
         cursor["sh_order"] = self.sh_order
         cursor["splat_extent"] = self.splat_extent
-        cursor["near_plane"] = self.near_plane
 
     def prepare(self):
         # primitive buffer for packed gaussian data
@@ -128,7 +126,7 @@ class GaussianSplattingRenderer:
         # Compute camera-space Z only (depth)
         depth = means @ view[2, :3] + view[2, 3]
         # Filter Gaussians behind the camera
-        visible = np.flatnonzero(depth < -self.near_plane)
+        visible = np.flatnonzero(depth < -self.camera.near_plane)
         # Sort back-to-front
         sorted = np.argsort(depth[visible], kind="quicksort")[::-1]
         self.order = visible[sorted].astype(np.int32)

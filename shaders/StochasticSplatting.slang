@@ -15,7 +15,6 @@ struct Parameters
 {
     int sh_order;
     float splat_extent;
-    float near_plane;
 }
 ConstantBuffer<Parameters> parameters;
 
@@ -61,23 +60,6 @@ VertexOutput vertex(VertexInput input)
     float4 clip = mul(camera.projection, mul(camera.view, float4(gaussian.mean, 1.f)));
     float3 center = mul(camera.view, float4(gaussian.mean, 1.f)).xyz;
     float3 ndc = clip.xyz / clip.w;
-
-    float3 s = exp(gaussian.scale);
-    float r = parameters.splat_extent * max(s.x, max(s.y, s.z));
-
-    bool behind_camera = clip.w <= 0.f;
-    bool intersects_near_plane = center.z + r >= -parameters.near_plane;
-
-    if (behind_camera || intersects_near_plane)
-    {
-        VertexOutput output;
-        output.position = float4(2.f, 2.f, 2.f, 1.f);
-        output.location = input.position;
-        output.color = float3(0.f);
-        output.opacity = 0.f;
-        output.instance_id = 0;
-        return output;
-    }
 
     float3x3 covariance = covariance_matrix(gaussian.scale, gaussian.rotation);
     float3x3 projected_covariance = project_covariance(camera, center, covariance);

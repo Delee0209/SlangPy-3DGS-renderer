@@ -14,7 +14,6 @@ struct Parameters
 {
     int sh_order;
     float splat_extent;
-    float near_plane;
 }
 ConstantBuffer<Parameters> parameters;
 
@@ -47,7 +46,7 @@ VertexOutput vertex(VertexInput input)
     float r = parameters.splat_extent * max(s.x, max(s.y, s.z));
 
     bool behind_camera = clip.w <= 0.f;
-    bool intersects_near_plane = center.z + r >= -parameters.near_plane;
+    bool intersects_near_plane = center.z + r >= -camera.near_plane;
 
     if (behind_camera || intersects_near_plane)
     {
@@ -133,7 +132,7 @@ void kernel(uint3 thread_id: SV_DispatchThreadID, RWTexture2D<float4> frame, uni
 
         float3 s = exp(gaussian.scale);
         float r = parameters.splat_extent * max(s.x, max(s.y, s.z));
-        if (clip.w <= 0.f || view_pos.z + r >= -parameters.near_plane)
+        if (clip.w <= 0.f || view_pos.z + r >= -camera.near_plane)
             continue;
 
         float inv_w = rcp(clip.w);

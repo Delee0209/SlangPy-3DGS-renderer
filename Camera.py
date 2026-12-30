@@ -27,6 +27,7 @@ class Camera():
         self.fov = fov
         self.timer = spy.Timer()
         self.frame_number = 0
+        self.near_plane = 0.00001
         # movement control related
         self.mouse_hold = False
         self.mouse_position = spy.float2()
@@ -143,13 +144,14 @@ class Camera():
         cursor["projection"] = self.projection
         cursor["resolution"] = spy.float2(self.width, self.height)
         cursor["frame_number"] = self.frame_number
+        cursor["near_plane"] = self.near_plane
 
     def ui_layout(self, app: App, parent = None):
         self.ui_group = spy.ui.Group(parent, "Camera")
         def fov_changed(input):
             self.fov = self.ui_fov.value
             self.changed = True
-        self.ui_fov = spy.ui.DragFloat(parent = self.ui_group, label = "fov", min = 10, max = 120, speed = 0.5, callback = fov_changed)
+        self.ui_fov = spy.ui.DragFloat(parent = self.ui_group, label = "fov", min = 10, max = 100, speed = 0.5, callback = fov_changed)
         def position_changed(input):
             self.position = self.ui_position.value
             self.changed = True

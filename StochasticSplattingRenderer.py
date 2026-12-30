@@ -57,7 +57,6 @@ class StochasticSplattingRenderer:
         self.depth_format = spy.Format.d32_float
         self.output_format = self.app.frame_format
         self.clear_value = spy.float4(clear_value, 1.0)
-        self.near_plane = 0.01
         self.splat_extent = 3.0
         # hooking to app
         self.app.preprocess = self.preprocess
@@ -117,7 +116,6 @@ class StochasticSplattingRenderer:
     def parameter_bind(self, cursor: spy.ShaderCursor):
         cursor["sh_order"] = self.sh_order
         cursor["splat_extent"] = self.splat_extent
-        cursor["near_plane"] = self.near_plane
 
     def prepare(self):
         # setup screen-space quad for instanced rendering
@@ -191,20 +189,7 @@ class StochasticSplattingRenderer:
         # setup module for post processing (accumulation)
         self.module = spy.Module.load_from_file(self.device, 'shaders/Postprocessing.slang')
 
-    def preprocessing_primitives_CPU(self): # legacy CPU preprocess
-        means = np.asarray(self.ply.means, dtype=np.float32)
-        view = np.asarray(self.camera.view.to_numpy(), dtype=np.float32)
-        # Compute camera-space Z only (depth)
-        depth = means @ view[2, :3] + view[2, 3]
-        # Filter Gaussians behind the camera
-        visible = np.flatnonzero(depth < -self.near_plane)
-        self.order = visible.astype(np.int32)
-        # upload filtered "unordered" index to GPU buffer
-        if len(self.order) == 0: # make sure there is always at least 1 instance
-            self.order = np.array([0])
-        self.order_buffer.copy_from_numpy(np.asarray(self.order, dtype=np.int32))
-
-    def preprocessing_primitives_GPU(self, app: App):
+    def preprocessing_primitives(self, app: App):
         # reset the draw indirect arg
         self.arg_buffer.copy_from_numpy(np.array([6, 0, 0, 0, 0], dtype = np.uint32))
         command_encoder = app.command_encoder
@@ -216,7 +201,7 @@ class StochasticSplattingRenderer:
 
     def preprocess(self, app: App):
         self.camera.update()
-        self.preprocessing_primitives_GPU(app)
+        self.preprocessing_primitives(app)
 
     def render(self, app: App):
         command_encoder = app.command_encoder
@@ -237,7 +222,6 @@ class StochasticSplattingRenderer:
                                            "vertex_buffers" : [self.vertex_buffer],
                                            "index_buffer" : self.index_buffer,
                                            "index_format" : spy.IndexFormat.uint32})
-            # pass_encoder.draw_indexed({"vertex_count": 6, "instance_count": len(self.order)}) # with CPU preprocessing
             pass_encoder.draw_indexed_indirect(max_draw_count = 1, arg_buffer = self.arg_buffer)
 
     def postprocess(self, app: App):
@@ -289,7 +273,6 @@ class StochasticSplattingRenderer:
         # camera ui
         self.camera.ui_update(app)
         # info ui
-        # self.info.ui_update(app, len(self.order), self.camera.frame_number) # with CPU preprocessing
         self.info.ui_update(app, self.arg_buffer.to_numpy().view(np.uint32)[1], self.camera.frame_number)
 
     def run(self):
