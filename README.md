@@ -24,17 +24,25 @@
   - rendering the full 3DGS with rendering pipeline using back-to-front sorting and alpha-blending
   - execute `GaussianSplattingRenderer.py` in CMD (`python GaussianSplattingRenderer.py`)
     - then input the path of the `.ply` file
+  - `TODO` - add GPU Frustum Culling and GPU Radix Sorting
 - **Stochastic Splatting Renderer**
   - rendering the full 3DGS with stochastic transparency ([StochasticSplat](https://ubc-vision.github.io/stochasticsplats/))
   - execute `StochasticSplattingRenderer.py` in CMD (`python StochasticSplattingRenderer.py`)
     - then input the path of the `.ply` file
 - **Compute Splatting Renderer**
-  - rendering the full 3DGS with compute pipeline using front-to-back sorting
+  - rendering the full 3DGS with compute pipeline using front-to-back sorting and GPU Frustum Culling
   - still experimental and really inefficient (not recommend testing it out "yet"), the goal is to create pipeline similar to the original 3DGS CUDA implementation
   - execute `ComputeSplattingRenderer.py` in CMD (`python ComputeSplattingRenderer.py`)
     - then input the path of the `.ply` file
+  - `TODO` - add Tiled Binning, GPU Frustum Culling and GPU Radix Sorting
 ### **Debug View**
 - **Point Cloud Renderer**
   - debug renderer only draw the centroid of each gaussian and the color from SH coefficient
   - execute `PointCloudRenderer.py` in CMD (`python PointCloudRenderer.py`)
     - then input the path of the `.ply` file
+
+## TODO
+- Priority - **Implement GPU Radix Sorting**, replace CPU preprocess completely
+- Implement [Gaussian Point Splatting](https://jorisar.nl/gaussian_point_splatting/)
+- Implement both [3D Gaussian Ray Tracing](https://gaussiantracer.github.io/) and [3D Gaussian Unscented Transform](https://research.nvidia.com/labs/toronto-ai/3DGUT/)
+  - potential hybrid rendering pipeline ([3DGRUT](https://github.com/nv-tlabs/3DGRUT))
